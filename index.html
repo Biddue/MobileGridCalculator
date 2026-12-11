@@ -94,8 +94,10 @@ button{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radiu
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,.tabs a:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 button[aria-pressed="true"]{background:var(--on);color:#fff}
-#tog,#theme,#mini{width:40px;flex:none;padding:0;display:grid;place-items:center}
-#theme svg,#mini svg{width:18px;height:18px}
+#tog,#theme,#mini,#bFull{width:38px;flex:none;padding:0;display:grid;place-items:center}
+#theme svg,#mini svg,#bFull svg{width:18px;height:18px}
+.bar{gap:6px}
+@media (max-width:400px){.tabs a{font-size:13px;padding-inline:4px}}
 @media (max-width:400px){.tabs svg{display:none}}
 #fab{position:fixed;z-index:6;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
   width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--on);color:#fff;
@@ -156,6 +158,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
       <a href="#esagonale" id="tHx"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.5 2h7L15 8l-3.5 6h-7L1 8z"/></svg>Esagonale</a>
     </nav>
     <button id="theme" title="Tema chiaro / scuro" aria-label="Passa al tema scuro"><svg viewBox="0 0 16 16" aria-hidden="true"><g id="icSun" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></g><path id="icMoon" d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></svg></button>
+    <button id="bFull" title="Schermo intero" aria-label="Schermo intero"><svg id="icFsIn" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="icFsOut" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button id="mini" title="Nascondi le impostazioni" aria-label="Nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>
     <button id="tog" title="Apri / chiudi le impostazioni" aria-expanded="true" aria-label="Mostra o nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </div>
@@ -214,9 +217,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
         <button id="bRot" aria-pressed="false">Orizzontale</button>
       </div>
       <p class="hint">“Schermo 320×568” mostra il telefono più piccolo da supportare. Per “Orizzontale” blocca la rotazione automatica, attiva il bottone e gira il telefono.</p>
-      <span class="lab">Schermo intero</span>
-      <button id="bFull" aria-pressed="false">Schermo intero</button>
-      <p class="hint" id="fullHint"></p>
     </section>
 
     <section class="pane" data-pane="mo" hidden>
@@ -428,9 +428,9 @@ function snapCoin(t){
   setTimeout(coinZ,220);
 }
 
-function note(msg,warn){
+function note(msg,warn,ms){
   const n=$('note'); n.textContent=msg; n.hidden=!msg; n.classList.toggle('warn',!!warn);
-  clearTimeout(noteT); if(warn) noteT=setTimeout(()=>{n.classList.remove('warn');ui()},2200);
+  clearTimeout(noteT); if(warn) noteT=setTimeout(()=>{n.classList.remove('warn');ui()},ms||2200);
 }
 
 function toggleHide(el){
@@ -581,17 +581,17 @@ const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 const canFs=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 function fullUi(){
-  const on=!!fsEl();
-  $('bFull').hidden=standalone||!canFs;
-  $('bFull').setAttribute('aria-pressed',on);
-  $('bFull').textContent=on?'Esci dallo schermo intero':'Schermo intero';
-  $('fullHint').textContent=standalone
-    ?'Stai usando l’app installata: la barra del browser non c’è.'
-    :canFs
-      ?'Nasconde le barre del browser. Si esce con lo stesso bottone o con il gesto “indietro”.'
-      :'Su iPhone il browser non permette lo schermo intero. Per averlo apri la pagina in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”: dall’icona si apre senza barre del browser.';
+  const on=!!fsEl(), t=on?'Esci dallo schermo intero':'Schermo intero';
+  $('bFull').hidden=standalone;            // the installed app already has no browser bars
+  $('icFsIn').style.display=on?'none':''; $('icFsOut').style.display=on?'':'none';
+  $('bFull').title=t; $('bFull').setAttribute('aria-label',t);
 }
 $('bFull').onclick=async()=>{
+  if(!canFs){                              // iPhone Safari: explain how to get it as an installed app
+    st.open=true; ui();
+    note('Su iPhone il browser non permette lo schermo intero. Apri la pagina in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”: dall’icona si apre senza barre del browser.',true,9000);
+    return;
+  }
   try{
     if(fsEl()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
     else{const r=document.documentElement;await (r.requestFullscreen||r.webkitRequestFullscreen).call(r)}
