@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Grid Calculator</title>
+<meta name="claude:search" content="Strumento per misurare lo spazio di una griglia di gioco su smartphone. Griglia quadrata o esagonale con righe, colonne, padding e spazio tra le tile regolabili, misura su ogni tile, buchi, tile colorate con doppio tap, tile sopraelevate a due livelli, smusso, vista in prospettiva o isometrica ruotabile come nei giochi tattici, campo ruotabile di 90° per provare il formato orizzontale e un token trascinabile che si aggancia al centro delle caselle. Una cornice nera simula lo schermo minimo 320×568.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/*
+VOICE: precise workbench, quiet chrome, the board is everything.
+IDEA: a game board on a cutting mat, measured live.
+PICTURE: the grid itself, edge to edge; a gold coin on top; raised tiles read as solid blocks.
+COLOUR and TYPE: lavender tiles, violet press, coral mark, gold coin; Space Grotesk numerals, Inter UI.
+LAYOUT: full-screen device area for the grid, floating collapsible control sheet at the bottom.
+*/
+:root{
+  --bg:#fbfaf7; --ink:#17151f; --muted:#666379;
+  --tile:#e4e0fb; --edge:rgba(60,40,160,.12); --upedge:rgba(40,20,120,.35); --shade:#241d4d;
+  --on:#5a3ff2; --mark:#ff9a76; --lbl:#2b2268; --lblon:#ffffff;
+  --sheet:#ffffff; --line:#e3e0ec; --btn:#f1effa; --tgt:#e09a00; --warn:#c0392b;
+  --frame:#000000;
+  --disp:"Space Grotesk",ui-rounded,system-ui,sans-serif;
+  --ui:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121217; --ink:#ecebf4; --muted:#9e9bb3;
+  --tile:#2b2842; --edge:rgba(255,255,255,.07); --upedge:rgba(255,255,255,.28); --shade:#000000;
+  --on:#8b78ff; --mark:#e0704f; --lbl:#d9d3ff; --lblon:#ffffff;
+  --sheet:#1d1c27; --line:#34323f; --btn:#2a2836; --tgt:#ffc23d; --warn:#ff7b6b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121217; --ink:#ecebf4; --muted:#9e9bb3;
+  --tile:#2b2842; --edge:rgba(255,255,255,.07); --upedge:rgba(255,255,255,.28); --shade:#000000;
+  --on:#8b78ff; --mark:#e0704f; --lbl:#d9d3ff; --lblon:#ffffff;
+  --sheet:#1d1c27; --line:#34323f; --btn:#2a2836; --tgt:#ffc23d; --warn:#ff7b6b; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--ui);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#dev{position:fixed;inset:0;background:var(--bg)}
+#dev.framed{inset:auto;width:320px;height:568px;left:50%;top:50%;transform:translate(-50%,-50%);
+  box-shadow:0 0 0 200vmax var(--frame)}
+/* field turned 90° for landscape tests: its own width/height are the screen's height/width */
+#dev.rot{inset:auto;left:50%;top:50%;width:100vh;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)}
+#dev.framed.rot{width:568px;height:320px}
+#dev svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;overflow:visible}
+
+.t{--c:var(--tile)}
+.t.mk{--c:var(--mark)}
+.t.on{--c:var(--on)}
+.t>.s{fill:var(--c);stroke:var(--edge);stroke-width:1}
+.t.up>.s{stroke:var(--upedge);stroke-width:1.2}
+.t.tgt>.s{stroke:var(--tgt);stroke-width:3}
+.t.hid{pointer-events:none}
+.t.hid>.s{fill:none;stroke:none}
+.t.hid .w,.t.hid .lbl{display:none}
+body.hiding .t.hid{pointer-events:auto}
+body.hiding .t.hid>.s{fill:transparent;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+body.hiding .t:not(.hid)>.s{stroke:var(--on);stroke-width:1.5}
+body.lifting .t:not(.hid)>.s{stroke:var(--tgt);stroke-width:1.5}
+.t text{pointer-events:none;fill:var(--lbl);text-anchor:middle;dominant-baseline:central}
+.t.on text{fill:var(--lblon)}
+.t .lbl{font-family:var(--ui);font-weight:500;opacity:.5;font-variant-numeric:tabular-nums}
+.t.on .lbl{opacity:.85}
+#coin{cursor:grab}
+#coin.snap{transition:transform .2s cubic-bezier(.3,1.45,.5,1)}
+#coin .cs{transition:transform .12s ease;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+#coin.lift{cursor:grabbing}
+#coin.lift .cs{transform:scale(1.08);filter:drop-shadow(0 7px 7px rgba(0,0,0,.35))}
+#coin .sel{fill:none;stroke:var(--on);stroke-width:3;opacity:0}
+#coin.lift .sel{opacity:1}
+
+/* control sheet */
+#sheet{position:fixed;z-index:5;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));
+  bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:520px;margin-inline:auto;
+  background:var(--sheet);border:1px solid var(--line);border-radius:18px;
+  box-shadow:0 10px 30px rgba(20,10,60,.18);padding:8px;max-height:72vh;overflow:auto}
+.bar{display:flex;gap:8px;align-items:center}
+.tabs{display:flex;flex:1;background:var(--btn);border-radius:12px;padding:3px}
+.tabs a{flex:1;text-align:center;padding:9px 6px;border-radius:9px;color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;display:flex;gap:6px;justify-content:center;align-items:center}
+.tabs a[aria-current="page"]{background:var(--sheet);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs svg{width:15px;height:15px}
+button{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:11px;min-height:40px;padding:0 10px;
+  touch-action:manipulation;cursor:pointer;font-weight:500;font-size:14px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.tabs a:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--on);color:#fff}
+#tog,#theme,#mini{width:40px;flex:none;padding:0;display:grid;place-items:center}
+#theme svg,#mini svg{width:18px;height:18px}
+@media (max-width:400px){.tabs svg{display:none}}
+#fab{position:fixed;z-index:6;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--on);color:#fff;
+  box-shadow:0 6px 18px rgba(20,10,60,.35)}
+#fab svg{width:20px;height:20px}
+#tog svg{width:18px;height:18px;transition:transform .2s}
+#sheet.closed #tog svg{transform:rotate(180deg)}
+#body{display:grid;gap:8px;margin-top:8px}
+#sheet.closed #body{display:none}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.step{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;background:var(--btn);border-radius:12px;padding:3px}
+.step button{background:var(--sheet);min-height:36px;font-size:18px;padding:0}
+.step div{text-align:center;line-height:1.1}
+.step b{display:block;font:700 18px var(--disp);font-variant-numeric:tabular-nums}
+.step small{font-size:11px;color:var(--muted)}
+.sub{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.sub button{background:none;border-radius:0;min-height:38px;padding:0 1px;font-size:12.5px;color:var(--muted);
+  border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.sub button[aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--on)}
+.pane{display:grid;gap:8px;min-height:92px;align-content:start}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hint{margin:0;font-size:12.5px;color:var(--muted);padding:0 4px}
+.panel{display:grid;gap:4px;padding:6px 8px;background:var(--btn);border-radius:12px}
+.pad{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;font-size:14px;padding-top:4px}
+.pad input{grid-column:1/-1}
+.pad output{font:600 14px var(--disp);text-align:right;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.seg button{background:var(--sheet);min-height:36px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--on)}
+.lab{font-size:13px;color:var(--muted);padding:2px 2px 0}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;
+  background:var(--on);border:3px solid var(--sheet);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--on);border:3px solid var(--sheet)}
+#info{margin:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;padding:0 4px}
+#info b{color:var(--ink);font-weight:600}
+#note{margin:0;font-size:12.5px;font-weight:600;color:var(--on);padding:0 4px}
+#note.warn{color:var(--warn)}
+
+/* shown when the phone itself is turned sideways */
+#land{position:fixed;inset:0;z-index:20;background:var(--sheet);color:var(--ink);display:grid;place-items:center;padding:24px}
+#land div{max-width:440px;display:grid;gap:12px;text-align:center}
+#land b{font:700 20px var(--disp)}
+#land p{margin:0;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion: reduce){#coin.snap,#coin .cs,#tog svg{transition:none}}
+</style>
+</head>
+<body>
+<div id="dev"><svg id="sv" xmlns="http://www.w3.org/2000/svg" aria-label="Griglia di prova"></svg></div>
+
+<div id="sheet">
+  <div class="bar">
+    <nav class="tabs" aria-label="Tipo di griglia">
+      <a href="#quadrata" id="tSq"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg>Quadrata</a>
+      <a href="#esagonale" id="tHx"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.5 2h7L15 8l-3.5 6h-7L1 8z"/></svg>Esagonale</a>
+    </nav>
+    <button id="theme" title="Tema chiaro / scuro" aria-label="Passa al tema scuro"><svg viewBox="0 0 16 16" aria-hidden="true"><g id="icSun" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></g><path id="icMoon" d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></svg></button>
+    <button id="mini" title="Nascondi le impostazioni" aria-label="Nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>
+    <button id="tog" title="Apri / chiudi le impostazioni" aria-expanded="true" aria-label="Mostra o nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+  <div id="body">
+    <div class="sub" role="tablist" aria-label="Gruppi di impostazioni">
+      <button role="tab" data-tab="gr">Griglia</button>
+      <button role="tab" data-tab="vi">Vista</button>
+      <button role="tab" data-tab="sc">Margini</button>
+      <button role="tab" data-tab="mo">Token</button>
+      <button role="tab" data-tab="ti">Tile</button>
+      <button role="tab" data-tab="in">Misure</button>
+    </div>
+
+    <section class="pane" data-pane="gr">
+      <div class="steps">
+        <div class="step"><button id="rM" aria-label="Togli una riga">−</button><div><b id="oR">3</b><small>righe</small></div><button id="rP" aria-label="Aggiungi una riga">+</button></div>
+        <div class="step"><button id="cM" aria-label="Togli una colonna">−</button><div><b id="oC">3</b><small>colonne</small></div><button id="cP" aria-label="Aggiungi una colonna">+</button></div>
+      </div>
+      <div class="panel">
+        <label class="pad" for="pg"><span>Spazio tra le tile</span><output id="opg"></output><input id="pg" type="range" min="0" max="40" step="1"></label>
+        <label class="pad" for="pr"><span>Arrotondamento angoli</span><output id="opr"></output><input id="pr" type="range" min="0" max="100" step="1"></label>
+      </div>
+      <button id="bReset">Ripristina tutte le impostazioni</button>
+    </section>
+
+    <section class="pane" data-pane="vi" hidden>
+      <div class="seg" role="group" aria-label="Tipo di vista">
+        <button id="vP" aria-pressed="false">Prospettiva</button>
+        <button id="vI" aria-pressed="false">Isometrica</button>
+      </div>
+      <div class="panel" id="vPp">
+        <label class="pad" for="pa"><span>Inclinazione della griglia</span><output id="opa"></output><input id="pa" type="range" min="0" max="75" step="1"></label>
+      </div>
+      <div class="panel" id="vIp" hidden>
+        <span class="lab">Inclinazione della camera sul terreno</span>
+        <div class="seg three" role="group" aria-label="Inclinazione della camera">
+          <button data-iso="30" aria-pressed="false">30°</button>
+          <button data-iso="45" aria-pressed="false">45°</button>
+          <button data-iso="60" aria-pressed="false">60°</button>
+        </div>
+        <button id="bYaw">↻ Ruota la griglia</button>
+      </div>
+      <p class="hint" id="vHint"></p>
+    </section>
+
+    <section class="pane" data-pane="sc" hidden>
+      <div class="panel">
+        <span class="lab" id="padLab">Distanza della griglia dal bordo dello schermo</span>
+        <label class="pad" for="px"><span>Sinistra e destra</span><output id="opx"></output><input id="px" type="range" min="0" max="120" step="1"></label>
+        <label class="pad" for="pt"><span>Sopra</span><output id="opt"></output><input id="pt" type="range" min="0" max="300" step="1"></label>
+        <label class="pad" for="pb"><span>Sotto</span><output id="opb"></output><input id="pb" type="range" min="0" max="300" step="1"></label>
+      </div>
+      <span class="lab">Simula uno schermo diverso</span>
+      <div class="row2">
+        <button id="bFrame" aria-pressed="false">Schermo 320×568</button>
+        <button id="bRot" aria-pressed="false">Orizzontale</button>
+      </div>
+      <p class="hint">“Schermo 320×568” mostra il telefono più piccolo da supportare. Per “Orizzontale” blocca la rotazione automatica, attiva il bottone e gira il telefono.</p>
+    </section>
+
+    <section class="pane" data-pane="mo" hidden>
+      <div class="seg" role="group" aria-label="Come si decide la grandezza del token">
+        <button id="mA" aria-pressed="false">Misura fissa</button>
+        <button id="mB" aria-pressed="false">Proporzionale alla tile</button>
+      </div>
+      <div class="panel">
+        <label class="pad" for="cz"><span id="lcz">Diametro</span><output id="ocz"></output><input id="cz" type="range" step="1"></label>
+      </div>
+      <p class="hint" id="czHint"></p>
+    </section>
+
+    <section class="pane" data-pane="ti" hidden>
+      <div class="row2">
+        <button id="bHide" aria-pressed="false">Nascondi tile</button>
+        <button id="bShow">Mostra tutte</button>
+        <button id="bLift" aria-pressed="false">Alza tile</button>
+        <button id="bFlat">Abbassa tutte</button>
+      </div>
+      <p class="hint">Attiva “Nascondi” o “Alza”, poi tocca le tile da cambiare. Doppio tap su una tile la colora, un altro doppio tap la riporta al colore normale.</p>
+    </section>
+
+    <section class="pane" data-pane="in" hidden>
+      <p id="info"></p>
+    </section>
+
+    <p id="note" hidden></p>
+  </div>
+</div>
+<button id="fab" hidden title="Mostra le impostazioni" aria-label="Mostra le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 7.5S4 11 8 11s6.5-3.5 6.5-3.5M3.3 9.4l-1.2 1.4M6 10.7l-.5 1.8M10 10.7l.5 1.8M12.7 9.4l1.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+
+<div id="land" hidden>
+  <div>
+    <b>Blocca la rotazione dello schermo</b>
+    <p>Questo strumento va usato con il telefono in verticale e la rotazione automatica bloccata. Per provare il gioco in orizzontale, attiva “Orizzontale” nella scheda Margini e poi gira il telefono.</p>
+    <button id="landOk">Continua comunque</button>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S3=Math.sqrt(3), MIN=3, MAX=40, KEY='gridcalc-v1', LIFT=.3;
+const fm=()=>({rows:3,cols:3,coin:[0,0],hid:[],mark:[],lift:{},round:20,tilt:0,iso:false,isoA:30,yaw:0});
+const fresh=()=>({sq:fm(),hx:fm(),pad:{x:0,t:0,b:0},gap:6,cs:{m:'B',px:100,pct:80},frame:false,rot:false,open:true,mini:false,tab:'gr',tool:null,theme:null});
+let st=fresh();
+try{const s=JSON.parse(localStorage.getItem(KEY));
+  if(s&&s.sq&&s.hx&&s.pad){st=Object.assign(fresh(),s);st.sq=Object.assign(fm(),s.sq);st.hx=Object.assign(fm(),s.hx);
+    st.cs=Object.assign(fresh().cs,s.cs);st.tool=null;delete st.hiding;delete st.padOpen;delete st.panel;
+    if(!['gr','vi','sc','mo','ti','in'].includes(st.tab))st.tab='gr'}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let mode='sq', G=null, drag=null, last=null, noteT=0, landOk=false;
+const dev=$('dev'), sv=$('sv');
+const nf=new Intl.NumberFormat('it-IT',{maximumFractionDigits:1});
+const f=n=>nf.format(Math.round(n*10)/10);
+const key=t=>t.r+','+t.c;
+const idx=(r,c)=>c*G.R+r;           // tiles are stored column by column
+const M=()=>st[mode];
+const lerp=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+const xy=p=>p[0].toFixed(1)+','+p[1].toFixed(1);
+
+// Tiles are laid out flat in "plane" units centred on 0,0 (u right, v down, h up out of the board).
+function plane(s){
+  const g=st.gap, m=M(), R=m.rows, C=m.cols, tiles=[];
+  let gw,gh,T;
+  if(mode==='sq'){
+    const P=s+g; T=s; gw=C*s+(C-1)*g; gh=R*s+(R-1)*g;
+    for(let c=0;c<C;c++) for(let r=0;r<R;r++) tiles.push({r,c,u:-gw/2+c*P+s/2,v:-gh/2+r*P+s/2});
+  }else{
+    const h=S3*s, P=h+g, dx=P*S3/2; T=h;
+    gw=2*s+(C-1)*dx; gh=h+(R-1)*P+(C>1?P/2:0);
+    for(let c=0;c<C;c++) for(let r=0;r<R;r++) tiles.push({r,c,u:-gw/2+s+c*dx,v:-gh/2+h/2+(c%2?P/2:0)+r*P});
+  }
+  for(const t of tiles) t.h=(m.lift[key(t)]||0)*LIFT*s;   // each level = 30% of the tile side
+  return {tiles,gw,gh,T};
+}
+// corners in screen-clockwise order
+function verts(t,s){
+  if(mode==='sq'){const h=s/2;return [[t.u-h,t.v-h],[t.u+h,t.v-h],[t.u+h,t.v+h],[t.u-h,t.v+h]]}
+  const V=[]; for(let i=0;i<6;i++){const a=Math.PI/3*i;V.push([t.u+s*Math.cos(a),t.v+s*Math.sin(a)])} return V;
+}
+// outline with rounded corners (0% sharp, 100% fully round), sampled as a polyline so it can be extruded
+function outline(t,s){
+  const V=verts(t,s), k=M().round/100, n=V.length;
+  if(!k) return V;
+  const u=k/2, K=.5523, N=6, out=[];
+  V.forEach((v,i)=>{
+    const a=lerp(v,V[(i+n-1)%n],u), b=lerp(v,V[(i+1)%n],u), c1=lerp(a,v,K), c2=lerp(b,v,K);
+    for(let j=0;j<=N;j++){const q=j/N, w=1-q, A=w*w*w, B=3*w*w*q, C=3*w*q*q, D=q*q*q;
+      out.push([A*a[0]+B*c1[0]+C*c2[0]+D*b[0], A*a[1]+B*c1[1]+C*c2[1]+D*b[1]])}
+  });
+  return out;
+}
+
+// Camera. Perspective: tilt around the board's horizontal centre line, no yaw.
+// Isometric: parallel projection, fixed camera angle over the ground, board turned (45° for squares) in steps.
+function geom(W,H){
+  const p=st.pad, m=M();
+  m.tilt=Math.min(75,Math.max(0,m.tilt||0));
+  const aw=Math.max(10,W-2*p.x), ah=Math.max(10,H-p.t-p.b), iso=m.iso;
+  const th=(iso?90-m.isoA:m.tilt)*Math.PI/180;
+  const yawDeg=iso?(mode==='sq'?45+90*m.yaw:60*m.yaw):0, yw=yawDeg*Math.PI/180;
+  const sT=Math.sin(th), cT=Math.cos(th), sY=Math.sin(yw), cY=Math.cos(yw), D=1.2*Math.max(aw,ah);
+  // returns [x, y, scale, depth] relative to the board centre (null if behind the camera)
+  const pr=(u,v,h)=>{const u2=u*cY-v*sY, v2=u*sY+v*cY, Y=v2*cT-h*sT, Z=-v2*sT-h*cT;
+    if(iso) return [u2,Y,1,Z];
+    const den=D+Z; if(den<1) return null; const k=D/den; return [u2*k,Y*k,k,Z]};
+  const box=s=>{const L=plane(s);let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;
+    for(const t of L.tiles) for(const v of verts(t,s)) for(const h of t.h?[0,t.h]:[0]){
+      const q=pr(v[0],v[1],h); if(!q) return null;
+      if(q[0]<x0)x0=q[0];if(q[0]>x1)x1=q[0];if(q[1]<y0)y0=q[1];if(q[1]>y1)y1=q[1]}
+    return {x0,x1,y0,y1,w:x1-x0,h:y1-y0}};
+  // largest tile size whose projected board (raised tiles included) fits inside the paddings
+  let lo=1, hi=aw+ah;
+  for(let i=0;i<40;i++){const mid=(lo+hi)/2, b=box(mid);if(b&&b.w<=aw&&b.h<=ah)lo=mid;else hi=mid}
+  const s=lo, L=plane(s), B=box(s);
+  const ox=p.x+aw/2-(B.x0+B.x1)/2, oy=p.t+ah/2-(B.y0+B.y1)/2;
+  const P3=(u,v,h)=>{const q=pr(u,v,h);return [ox+q[0],oy+q[1]]};
+  for(const t of L.tiles){const q=pr(t.u,t.v,t.h);t.x=ox+q[0];t.y=oy+q[1];t.k=q[2];t.z=q[3]}
+  const limit=B.w/aw>=B.h/ah-1e-6?'larghezza':'altezza';
+  const cd=st.cs.m==='A'?st.cs.px:st.cs.pct/100*L.T;
+  return {W,H,R:m.rows,C:m.cols,s,T:L.T,gw:L.gw,gh:L.gh,pw:B.w,ph:B.h,limit,cd,tiles:L.tiles,aw,ah,P3,D,sn:sT,cs:cT,ox,oy,iso,yawDeg};
+}
+
+// local scale of the ground at screen height y (inverse of the perspective), used to size the coin while dragging
+function scaleAt(y){
+  if(G.iso) return 1;
+  const yp=y-G.oy, den=G.D*G.cs+yp*G.sn;
+  if(Math.abs(den)<1e-6) return 1;
+  const v=yp*G.D/den, k=G.D/(G.D-v*G.sn);
+  return isFinite(k)&&k>0?Math.min(5,Math.max(.05,k)):.05;
+}
+
+// one tile: side walls down to the ground (only the faces turned to the camera, shaded by direction) + top face + label
+function tileSvg(t,i,cls,lbl,fs){
+  const O=outline(t,G.s), n=O.length, h=t.h;
+  let walls='';
+  if(h>0){
+    for(let j=0;j<n;j++){
+      const a=O[j], b=O[(j+1)%n];
+      const b0=G.P3(a[0],a[1],0), b1=G.P3(b[0],b[1],0), t1=G.P3(b[0],b[1],h), t0=G.P3(a[0],a[1],h);
+      const A=(b0[0]*b1[1]-b1[0]*b0[1])+(b1[0]*t1[1]-t1[0]*b1[1])+(t1[0]*t0[1]-t0[0]*t1[1])+(t0[0]*b0[1]-b0[0]*t0[1]);
+      if(A<=.02) continue;
+      const ex=b1[0]-b0[0], ey=b1[1]-b0[1], l=Math.hypot(ex,ey)||1;
+      const pc=Math.round(66+22*((ey/l)*-.8+(-ex/l)*.6));       // light from the front-left
+      const col=`color-mix(in srgb,var(--c) ${pc}%,var(--shade))`;
+      walls+=`<path class="w" style="fill:${col};stroke:${col}" stroke-width=".6" d="M${xy(b0)}L${xy(b1)}L${xy(t1)}L${xy(t0)}Z"/>`;
+    }
+  }
+  const top=`<path class="s" d="M${O.map(q=>xy(G.P3(q[0],q[1],h))).join('L')}Z"/>`;
+  const label=`<text class="lbl" transform="translate(${t.x.toFixed(1)} ${t.y.toFixed(1)}) scale(${t.k} ${t.k*G.cs})" font-size="${fs}">${lbl}</text>`;
+  return `<g class="${cls}" data-i="${i}">${walls}${top}${label}</g>`;
+}
+
+function render(){
+  dev.classList.toggle('framed',st.frame); dev.classList.toggle('rot',st.rot);
+  const W=dev.clientWidth, H=dev.clientHeight;
+  if(!W||!H) return;
+  G=geom(W,H);
+  const m=M(), ok=k=>{const [r,c]=k.split(',').map(Number);return r<G.R&&c<G.C};
+  m.hid=m.hid.filter(ok); m.mark=m.mark.filter(ok);
+  for(const k in m.lift) if(!ok(k)||!m.lift[k]) delete m.lift[k];
+  while(G.tiles.length-m.hid.length<2) m.hid.pop();
+  m.coin=[Math.min(m.coin[0],G.R-1),Math.min(m.coin[1],G.C-1)];
+  const hid=new Set(m.hid), mk=new Set(m.mark);
+  if(hid.has(m.coin.join(','))){const t=G.tiles[idx(...m.coin)], n=G.tiles[nearest(t.x,t.y)];m.coin=[n.r,n.c]}
+  const cr=G.cd/2, txt=f(G.s)+' px', fs=Math.min(13,Math.max(8,G.T*.13));
+  // painter's order: farthest first, so nearer and higher tiles cover what is behind them
+  const order=G.tiles.map((t,i)=>i).sort((a,b)=>G.tiles[b].z-G.tiles[a].z||a-b);
+  let out=`<defs><radialGradient id="gold" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#f2c230"/><stop offset="1" stop-color="#a8780a"/></radialGradient></defs><g id="tiles">`;
+  for(const i of order){
+    const t=G.tiles[i], k=key(t), lv=m.lift[k]||0;
+    const cls=`t${hid.has(k)?' hid':''}${mk.has(k)?' mk':''}${lv?' up':''}`;
+    out+=tileSvg(t,i,cls,lv?`${txt} · ▲${lv}`:txt,fs);
+  }
+  out+=`<g id="coin"><g id="cp"><g class="cs"><circle class="sel" r="${cr+Math.max(4,cr*.1)}"/><circle r="${cr}" fill="url(#gold)" stroke="#8a6508" stroke-width="${Math.max(1,cr*.06)}"/>`+
+       `<circle r="${cr*.74}" fill="none" stroke="#8a6508" stroke-opacity=".45" stroke-width="${Math.max(1,cr*.05)}"/></g></g></g></g>`;
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  sv.innerHTML=out;
+  const ct=G.tiles[idx(...m.coin)];
+  place(ct.x,ct.y,ct.k); coinZ(); save(); ui();
+}
+
+// the coin lies flat on the board: it shrinks with distance and is squashed by the camera angle
+function place(x,y,k){
+  k=k||scaleAt(y);
+  $('coin').style.transform=`translate(${x}px,${y}px)`;
+  $('cp').setAttribute('transform',`scale(${k} ${k*G.cs})`);
+}
+// put the resting coin right after its tile, so tiles in front of it (e.g. raised ones) can hide it
+function coinZ(){
+  if(drag) return;
+  const g=sv.querySelector(`.t[data-i="${idx(...M().coin)}"]`);
+  if(g) g.after($('coin'));
+}
+
+// nearest visible tile centre (top face); tiles are ordered by column then row, so on a tie the leftmost (then topmost) wins
+function nearest(x,y){
+  const hid=new Set(M().hid);
+  let best=-1,bd=Infinity;
+  G.tiles.forEach((t,i)=>{if(hid.has(key(t)))return;const d=(t.x-x)**2+(t.y-y)**2;if(d<bd-1e-6){bd=d;best=i}});
+  return best;
+}
+
+function snapCoin(t){
+  const c=$('coin'); c.classList.remove('lift'); c.classList.add('snap');
+  M().coin=[t.r,t.c]; place(t.x,t.y,t.k); save();
+  setTimeout(coinZ,220);
+}
+
+function note(msg,warn){
+  const n=$('note'); n.textContent=msg; n.hidden=!msg; n.classList.toggle('warn',!!warn);
+  clearTimeout(noteT); if(warn) noteT=setTimeout(()=>{n.classList.remove('warn');ui()},2200);
+}
+
+function toggleHide(el){
+  const m=M(), t=G.tiles[+el.dataset.i], k=key(t), j=m.hid.indexOf(k);
+  if(j>=0){m.hid.splice(j,1);el.classList.remove('hid')}
+  else{
+    if(G.tiles.length-m.hid.length<=2){note('Devono restare visibili almeno 2 tile.',true);return}
+    m.hid.push(k); el.classList.add('hid'); el.classList.remove('on');
+    if(m.coin[0]===t.r&&m.coin[1]===t.c) snapCoin(G.tiles[nearest(t.x,t.y)]);
+  }
+  save(); ui();
+}
+function cycleLift(el){
+  const m=M(), k=key(G.tiles[+el.dataset.i]), lv=((m.lift[k]||0)+1)%3;
+  if(lv) m.lift[k]=lv; else delete m.lift[k];
+  render();
+}
+function toggleMark(el){
+  const m=M(), k=key(G.tiles[+el.dataset.i]), j=m.mark.indexOf(k);
+  if(j>=0) m.mark.splice(j,1); else m.mark.push(k);
+  el.classList.toggle('mk',j<0); save();
+}
+
+// pointer position in field coordinates (undoes the 90° turn when it is on)
+const pt=e=>{
+  const r=dev.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+  const W=dev.clientWidth, H=dev.clientHeight;
+  return st.rot?[W/2+dy,H/2-dx]:[W/2+dx,H/2+dy];
+};
+const pressed=new Map();
+let tgt=null;
+const setTgt=i=>{if(tgt!==null)sv.querySelector(`.t[data-i="${tgt}"]`)?.classList.remove('tgt');tgt=i;if(i!==null)sv.querySelector(`.t[data-i="${i}"]`)?.classList.add('tgt')};
+
+sv.addEventListener('pointerdown',e=>{
+  const coin=e.target.closest('#coin');
+  if(coin){
+    e.preventDefault();
+    sv.appendChild(coin);                       // a held coin is drawn above everything
+    try{coin.setPointerCapture(e.pointerId)}catch(err){}
+    const ct=G.tiles[idx(...M().coin)], [px,py]=pt(e);
+    drag={id:e.pointerId,dx:ct.x-px,dy:ct.y-py};
+    coin.classList.remove('snap'); coin.classList.add('lift');
+    setTgt(nearest(ct.x,ct.y));
+    return;
+  }
+  const t=e.target.closest('.t');
+  if(!t) return;
+  if(st.tool==='hide'){toggleHide(t);return}
+  if(st.tool==='lift'){cycleLift(t);return}
+  t.classList.add('on'); pressed.set(e.pointerId,t);
+  // our own double tap: two presses on the same tile within 350 ms (dblclick is unreliable on touch screens)
+  const now=performance.now(), i=t.dataset.i;
+  if(last&&last.i===i&&now-last.t<350){toggleMark(t);last=null}else last={i,t:now};
+});
+sv.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id) return;
+  // while held the coin follows the finger anywhere; on release it always lands on the nearest visible tile
+  const [px,py]=pt(e), x=px+drag.dx, y=py+drag.dy;
+  place(x,y); setTgt(nearest(x,y));
+});
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id) return;
+  const [px,py]=pt(e), x=px+drag.dx, y=py+drag.dy;
+  drag=null; setTgt(null); snapCoin(G.tiles[nearest(x,y)]);
+}
+function release(e){const t=pressed.get(e.pointerId);if(t){t.classList.remove('on');pressed.delete(e.pointerId)}}
+sv.addEventListener('pointerup',endDrag); sv.addEventListener('pointercancel',endDrag);
+addEventListener('pointerup',release); addEventListener('pointercancel',release);
+sv.addEventListener('contextmenu',e=>e.preventDefault());
+sv.addEventListener('dblclick',e=>e.preventDefault());
+
+function ui(){
+  const m=M(), dpr=window.devicePixelRatio||1, cs=st.cs, P=(id,v)=>$(id).setAttribute('aria-pressed',!!v);
+  $('tSq').setAttribute('aria-current',mode==='sq'?'page':'false');
+  $('tHx').setAttribute('aria-current',mode==='hx'?'page':'false');
+  $('oR').textContent=m.rows; $('oC').textContent=m.cols;
+  $('rM').disabled=m.rows<=MIN; $('cM').disabled=m.cols<=MIN; $('rP').disabled=m.rows>=MAX; $('cP').disabled=m.cols>=MAX;
+  $('sheet').classList.toggle('closed',!st.open); $('tog').setAttribute('aria-expanded',st.open);
+  document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===st.tab));
+  document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==st.tab);
+  P('bFrame',st.frame); P('bRot',st.rot);
+  P('bHide',st.tool==='hide'); P('bLift',st.tool==='lift');
+  document.body.classList.toggle('hiding',st.tool==='hide'); document.body.classList.toggle('lifting',st.tool==='lift');
+  const nl=Object.keys(m.lift).length;
+  $('bShow').disabled=!m.hid.length; $('bShow').textContent=m.hid.length?`Mostra tutte (${m.hid.length})`:'Mostra tutte';
+  $('bFlat').disabled=!nl; $('bFlat').textContent=nl?`Abbassa tutte (${nl})`:'Abbassa tutte';
+  for(const k of ['x','t','b']){$('p'+k).value=st.pad[k];$('op'+k).textContent=st.pad[k]+' px'}
+  $('pg').value=st.gap; $('opg').textContent=st.gap+' px';
+  $('pr').value=m.round; $('opr').textContent=m.round+'%';
+  P('vP',!m.iso); P('vI',m.iso); $('vPp').hidden=m.iso; $('vIp').hidden=!m.iso;
+  $('pa').value=m.tilt; $('opa').textContent=m.tilt+'°';
+  document.querySelectorAll('[data-iso]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.iso===m.isoA));
+  $('vHint').textContent=m.iso
+    ?`Vista senza punto di fuga, come nei giochi tattici. 30° è l’isometria classica 2:1 della pixel art.${mode==='sq'?' La griglia parte girata di 45°.':''}`
+    :'Inclina la griglia all’indietro attorno alla sua riga centrale, con un punto di fuga.';
+  $('bYaw').textContent=`↻ Ruota la griglia di ${mode==='sq'?90:60}°`;
+  $('padLab').textContent=st.frame?'Distanza della griglia dal bordo nero':'Distanza della griglia dal bordo dello schermo';
+  $('sheet').hidden=st.mini; $('fab').hidden=!st.mini;
+  P('mA',cs.m==='A'); P('mB',cs.m==='B');
+  const cz=$('cz');
+  if(cs.m==='A'){cz.min=20;cz.max=330;cz.value=cs.px;$('lcz').textContent='Diametro del token';$('ocz').textContent=cs.px+' px'}
+  else{cz.min=5;cz.max=150;cz.value=cs.pct;$('ocz').textContent=cs.pct+'%';
+    $('lcz').textContent=mode==='sq'?'Diametro in % del lato della tile':'Diametro in % dell’altezza dell’esagono'}
+  $('czHint').textContent=!G?'':cs.m==='A'
+    ?`Il token resta di ${cs.px} px qualunque sia la grandezza delle tile.`
+    :`Ora il token misura ${f(G.cd)} px e cambia insieme alle tile.`;
+  if(!$('note').classList.contains('warn')) note(st.tool==='hide'?'Tocca una tile per nasconderla o mostrarla.'
+    :st.tool==='lift'?'Tocca una tile per alzarla di un livello (+30% del lato). Al terzo tocco torna a terra.':'');
+  if(!G) return;
+  const tile=mode==='sq'
+    ? `Lato tile <b>${f(G.s)} px</b> (${f(G.s*dpr)} pixel reali su questo schermo ${f(dpr)}x)`
+    : `Lato esagono <b>${f(G.s)} px</b> · ingombro ${f(2*G.s)} × ${f(S3*G.s)} px`;
+  const view=m.iso?`isometrica, camera a ${m.isoA}°, griglia girata di ${G.yawDeg%360}°`
+    :m.tilt?`prospettiva a ${m.tilt}° (le misure valgono sulla riga centrale)`:'dall’alto';
+  const coin=cs.m==='A'?'misura fissa':`${cs.pct}% di ${f(G.T)} px`;
+  $('info').innerHTML=`Area di gioco <b>${G.W} × ${G.H} px</b>${st.rot?' (orizzontale)':''}, dentro i margini ${f(G.aw)} × ${f(G.ah)}<br>`+
+    `Griglia ${m.cols}×${m.rows}: occupa <b>${f(G.pw)} × ${f(G.ph)} px</b>${m.iso||m.tilt?` (vista dall’alto sarebbe ${f(G.gw)} × ${f(G.gh)})`:''}<br>`+
+    `La griglia è limitata dalla ${G.limit} disponibile<br>`+
+    `Vista: ${view}<br>${tile} · spazio tra le tile ${st.gap} px<br>`+
+    `Un livello di altezza = ${f(LIFT*G.s)} px (30% del lato) · tile alzate: ${nl}<br>`+
+    `Token ⌀ <b>${f(G.cd)} px</b> (${coin})`;
+}
+
+function step(k,d){const m=M();m[k]=Math.min(MAX,Math.max(MIN,m[k]+d));render()}
+const tool=t=>{st.tool=st.tool===t?null:t;ui()};
+document.querySelectorAll('.sub button').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;save();ui()});
+$('rM').onclick=()=>step('rows',-1); $('rP').onclick=()=>step('rows',1);
+$('cM').onclick=()=>step('cols',-1); $('cP').onclick=()=>step('cols',1);
+$('tog').onclick=()=>{st.open=!st.open;save();ui()};
+// theme: null follows the system/viewer, otherwise 'light' or 'dark' is forced on the root
+const darkMQ=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':darkMQ.matches};
+function applyTheme(){
+  if(st.theme) document.documentElement.dataset.theme=st.theme;
+  const d=isDark();
+  $('icSun').style.display=d?'':'none'; $('icMoon').style.display=d?'none':'';
+  $('theme').setAttribute('aria-label',d?'Passa al tema chiaro':'Passa al tema scuro');
+}
+$('theme').onclick=()=>{st.theme=isDark()?'light':'dark';save();applyTheme()};
+darkMQ.addEventListener('change',applyTheme);
+applyTheme();
+$('bFrame').onclick=()=>{st.frame=!st.frame;render()};
+$('bRot').onclick=()=>{st.rot=!st.rot;render()};
+$('bHide').onclick=()=>tool('hide'); $('bLift').onclick=()=>tool('lift');
+$('bShow').onclick=()=>{M().hid=[];render()};
+$('bFlat').onclick=()=>{M().lift={};render()};
+$('bReset').onclick=()=>{const o=st.open,th=st.theme;st=fresh();st.open=o;st.theme=th;render()};
+$('vP').onclick=()=>{M().iso=false;render()}; $('vI').onclick=()=>{M().iso=true;render()};
+document.querySelectorAll('[data-iso]').forEach(b=>b.onclick=()=>{M().isoA=+b.dataset.iso;render()});
+$('bYaw').onclick=()=>{const m=M();m.yaw=(m.yaw+1)%(mode==='sq'?4:6);render()};
+$('mA').onclick=()=>{st.cs.m='A';render()}; $('mB').onclick=()=>{st.cs.m='B';render()};
+$('cz').addEventListener('input',e=>{const v=+e.target.value;if(st.cs.m==='A')st.cs.px=v;else st.cs.pct=v;render()});
+for(const k of ['x','t','b']) $('p'+k).addEventListener('input',e=>{st.pad[k]=+e.target.value;render()});
+$('pg').addEventListener('input',e=>{st.gap=+e.target.value;render()});
+$('pr').addEventListener('input',e=>{M().round=+e.target.value;render()});
+$('pa').addEventListener('input',e=>{M().tilt=+e.target.value;render()});
+$('mini').onclick=()=>{st.mini=true;save();ui();$('fab').focus()};
+$('fab').onclick=()=>{st.mini=false;save();ui()};
+
+// warn when the phone itself turns sideways (rotation lock is off)
+const landMQ=matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 540px)');
+const checkLand=()=>{$('land').hidden=landOk||!landMQ.matches};
+landMQ.addEventListener('change',()=>{landOk=false;checkLand()});
+$('landOk').onclick=()=>{landOk=true;checkLand()};
+checkLand();
+
+function route(){mode=location.hash==='#esagonale'?'hx':'sq';render()}
+addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>render()); ro.observe(dev);
+route();
+}
+</script>
+</body>
+</html>
