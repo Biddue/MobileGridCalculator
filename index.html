@@ -94,7 +94,7 @@ button{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radiu
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible,.tabs a:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
 button[aria-pressed="true"]{background:var(--on);color:#fff}
-#tog,#theme,#mini,#bFull{width:38px;flex:none;padding:0;display:grid;place-items:center}
+#theme,#mini,#bFull{width:38px;flex:none;padding:0;display:grid;place-items:center}
 #theme svg,#mini svg,#bFull svg{width:18px;height:18px}
 .bar{gap:6px}
 .sep{flex:none;width:1px;height:24px;background:var(--line)}
@@ -103,11 +103,10 @@ button[aria-pressed="true"]{background:var(--on);color:#fff}
 #fab{position:fixed;z-index:6;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
   width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--on);color:#fff;
   box-shadow:0 6px 18px rgba(20,10,60,.35)}
-#fab svg{width:20px;height:20px}
-#tog svg{width:18px;height:18px;transition:transform .2s}
-#sheet.closed #tog svg{transform:rotate(180deg)}
+#fab svg{width:22px;height:22px}
+:root.fs #sheet{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+:root.fs #fab{bottom:calc(24px + env(safe-area-inset-bottom,0px))}
 #body{display:grid;gap:8px;margin-top:8px}
-#sheet.closed #body{display:none}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .step{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;background:var(--btn);border-radius:12px;padding:3px}
 .step button{background:var(--sheet);min-height:36px;font-size:18px;padding:0}
@@ -146,7 +145,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 #land div{max-width:440px;display:grid;gap:12px;text-align:center}
 #land b{font:700 20px var(--disp)}
 #land p{margin:0;color:var(--muted);font-size:14px}
-@media (prefers-reduced-motion: reduce){#coin.snap,#coin .cs,#tog svg{transition:none}}
+@media (prefers-reduced-motion: reduce){#coin.snap,#coin .cs{transition:none}}
 </style>
 </head>
 <body>
@@ -162,7 +161,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <button id="theme" title="Tema chiaro / scuro" aria-label="Passa al tema scuro"><svg viewBox="0 0 16 16" aria-hidden="true"><g id="icSun" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1"/></g><path id="icMoon" d="M13.5 10.2A6 6 0 0 1 5.8 2.5a6 6 0 1 0 7.7 7.7z" fill="currentColor"/></svg></button>
     <button id="bFull" title="Schermo intero" aria-label="Schermo intero"><svg id="icFsIn" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg id="icFsOut" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <span class="sep" aria-hidden="true"></span>
-    <button id="tog" title="Apri / chiudi le impostazioni" aria-expanded="true" aria-label="Mostra o nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     <button id="mini" title="Nascondi le impostazioni" aria-label="Nascondi le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 7.5S4 11 8 11s6.5-3.5 6.5-3.5M3.3 9.4l-1.2 1.4M6 10.7l-.5 1.8M10 10.7l.5 1.8M12.7 9.4l1.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
   </div>
   <div id="body">
@@ -250,7 +248,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <p id="note" hidden></p>
   </div>
 </div>
-<button id="fab" hidden title="Mostra le impostazioni" aria-label="Mostra le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg></button>
+<button id="fab" hidden title="Mostra le impostazioni" aria-label="Mostra le impostazioni"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.9 1h2.2l.35 1.9c.45.15.87.4 1.25.7l1.8-.65 1.1 1.9-1.45 1.25a4.6 4.6 0 0 1 0 1.8l1.45 1.25-1.1 1.9-1.8-.65c-.38.3-.8.55-1.25.7L9.1 15H6.9l-.35-1.9a4.5 4.5 0 0 1-1.25-.7l-1.8.65-1.1-1.9L3.85 9.9a4.6 4.6 0 0 1 0-1.8L2.4 6.85l1.1-1.9 1.8.65c.38-.3.8-.55 1.25-.7zM8 10.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z"/></svg></button>
 
 <div id="land" hidden>
   <div>
@@ -265,11 +263,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 const $=id=>document.getElementById(id);
 const S3=Math.sqrt(3), MIN=3, MAX=40, KEY='gridcalc-v1', LIFT=.3;
 const fm=()=>({rows:3,cols:3,coin:[0,0],hid:[],mark:[],lift:{},round:20,tilt:0,iso:false,isoA:30,yaw:0});
-const fresh=()=>({sq:fm(),hx:fm(),pad:{x:0,t:0,b:0},gap:6,cs:{m:'B',px:100,pct:80},frame:false,rot:false,open:true,mini:false,tab:'gr',tool:null,theme:null});
+const fresh=()=>({sq:fm(),hx:fm(),pad:{x:0,t:0,b:0},gap:6,cs:{m:'B',px:100,pct:80},frame:false,rot:false,mini:false,tab:'gr',tool:null,theme:null});
 let st=fresh();
 try{const s=JSON.parse(localStorage.getItem(KEY));
   if(s&&s.sq&&s.hx&&s.pad){st=Object.assign(fresh(),s);st.sq=Object.assign(fm(),s.sq);st.hx=Object.assign(fm(),s.hx);
-    st.cs=Object.assign(fresh().cs,s.cs);st.tool=null;delete st.hiding;delete st.padOpen;delete st.panel;
+    st.cs=Object.assign(fresh().cs,s.cs);st.tool=null;delete st.hiding;delete st.open;delete st.padOpen;delete st.panel;
     if(!['gr','vi','sc','mo','ti','in'].includes(st.tab))st.tab='gr'}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 let mode='sq', G=null, drag=null, last=null, noteT=0, landOk=false;
@@ -511,7 +509,6 @@ function ui(){
   $('tHx').setAttribute('aria-current',mode==='hx'?'page':'false');
   $('oR').textContent=m.rows; $('oC').textContent=m.cols;
   $('rM').disabled=m.rows<=MIN; $('cM').disabled=m.cols<=MIN; $('rP').disabled=m.rows>=MAX; $('cP').disabled=m.cols>=MAX;
-  $('sheet').classList.toggle('closed',!st.open); $('tog').setAttribute('aria-expanded',st.open);
   document.querySelectorAll('.sub button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===st.tab));
   document.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==st.tab);
   P('bFrame',st.frame); P('bRot',st.rot);
@@ -562,7 +559,6 @@ const tool=t=>{st.tool=st.tool===t?null:t;ui()};
 document.querySelectorAll('.sub button').forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;save();ui()});
 $('rM').onclick=()=>step('rows',-1); $('rP').onclick=()=>step('rows',1);
 $('cM').onclick=()=>step('cols',-1); $('cP').onclick=()=>step('cols',1);
-$('tog').onclick=()=>{st.open=!st.open;save();ui()};
 // theme: null follows the system/viewer, otherwise 'light' or 'dark' is forced on the root
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':darkMQ.matches};
@@ -585,13 +581,14 @@ const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
 const canFs=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 function fullUi(){
   const on=!!fsEl(), t=on?'Esci dallo schermo intero':'Schermo intero';
+  document.documentElement.classList.toggle('fs',on);
   $('bFull').hidden=standalone;            // the installed app already has no browser bars
   $('icFsIn').style.display=on?'none':''; $('icFsOut').style.display=on?'':'none';
   $('bFull').title=t; $('bFull').setAttribute('aria-label',t);
 }
 $('bFull').onclick=async()=>{
   if(!canFs){                              // iPhone Safari: explain how to get it as an installed app
-    st.open=true; ui();
+    st.mini=false; save(); ui();
     note('Su iPhone il browser non permette lo schermo intero. Apri la pagina in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”: dall’icona si apre senza barre del browser.',true,9000);
     return;
   }
@@ -605,7 +602,7 @@ fullUi();
 $('bHide').onclick=()=>tool('hide'); $('bLift').onclick=()=>tool('lift');
 $('bShow').onclick=()=>{M().hid=[];render()};
 $('bFlat').onclick=()=>{M().lift={};render()};
-$('bReset').onclick=()=>{const o=st.open,th=st.theme;st=fresh();st.open=o;st.theme=th;render()};
+$('bReset').onclick=()=>{const th=st.theme;st=fresh();st.theme=th;render()};
 $('vP').onclick=()=>{M().iso=false;render()}; $('vI').onclick=()=>{M().iso=true;render()};
 document.querySelectorAll('[data-iso]').forEach(b=>b.onclick=()=>{M().isoA=+b.dataset.iso;render()});
 $('bYaw').onclick=()=>{const m=M();m.yaw=(m.yaw+1)%(mode==='sq'?4:6);render()};
