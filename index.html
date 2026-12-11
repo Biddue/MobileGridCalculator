@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Grid Calculator</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Grid Calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="claude:search" content="Strumento per misurare lo spazio di una griglia di gioco su smartphone. Griglia quadrata o esagonale con righe, colonne, padding e spazio tra le tile regolabili, misura su ogni tile, buchi, tile colorate con doppio tap, tile sopraelevate a due livelli, smusso, vista in prospettiva o isometrica ruotabile come nei giochi tattici, campo ruotabile di 90° per provare il formato orizzontale e un token trascinabile che si aggancia al centro delle caselle. Una cornice nera simula lo schermo minimo 320×568.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -208,6 +214,9 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
         <button id="bRot" aria-pressed="false">Orizzontale</button>
       </div>
       <p class="hint">“Schermo 320×568” mostra il telefono più piccolo da supportare. Per “Orizzontale” blocca la rotazione automatica, attiva il bottone e gira il telefono.</p>
+      <span class="lab">Schermo intero</span>
+      <button id="bFull" aria-pressed="false">Schermo intero</button>
+      <p class="hint" id="fullHint"></p>
     </section>
 
     <section class="pane" data-pane="mo" hidden>
@@ -565,6 +574,31 @@ darkMQ.addEventListener('change',applyTheme);
 applyTheme();
 $('bFrame').onclick=()=>{st.frame=!st.frame;render()};
 $('bRot').onclick=()=>{st.rot=!st.rot;render()};
+
+// full screen: the Fullscreen API where the browser has it (Android, desktop);
+// on iPhone Safari it does not exist, so the page explains how to install it as a full-screen app
+const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const canFs=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+function fullUi(){
+  const on=!!fsEl();
+  $('bFull').hidden=standalone||!canFs;
+  $('bFull').setAttribute('aria-pressed',on);
+  $('bFull').textContent=on?'Esci dallo schermo intero':'Schermo intero';
+  $('fullHint').textContent=standalone
+    ?'Stai usando l’app installata: la barra del browser non c’è.'
+    :canFs
+      ?'Nasconde le barre del browser. Si esce con lo stesso bottone o con il gesto “indietro”.'
+      :'Su iPhone il browser non permette lo schermo intero. Per averlo apri la pagina in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”: dall’icona si apre senza barre del browser.';
+}
+$('bFull').onclick=async()=>{
+  try{
+    if(fsEl()) await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else{const r=document.documentElement;await (r.requestFullscreen||r.webkitRequestFullscreen).call(r)}
+  }catch(err){note('Il browser non ha permesso lo schermo intero in questa pagina.',true)}
+};
+document.addEventListener('fullscreenchange',fullUi); document.addEventListener('webkitfullscreenchange',fullUi);
+fullUi();
 $('bHide').onclick=()=>tool('hide'); $('bLift').onclick=()=>tool('lift');
 $('bShow').onclick=()=>{M().hid=[];render()};
 $('bFlat').onclick=()=>{M().lift={};render()};

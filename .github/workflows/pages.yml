@@ -23,8 +23,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      # il sito è solo index.html: lo copio in una cartella a parte e pubblico quella
-      - run: mkdir site && cp index.html site/
+      # il sito è index.html più manifest e icone dell'app: li copio in una cartella a parte e pubblico quella
+      - run: mkdir site && cp index.html manifest.webmanifest icon-*.png site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
